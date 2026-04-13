@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fallacy">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Fallacy Fighter</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=Inter:wght@300;400;500&display=swap');
+:root{--bg:#0d1117;--bg2:#161b22;--bg3:#1c2333;--sand:#c4a882;--text:#e6ddd0;--text-dim:#7d7567;--green:#4caf50;--red:#c47d7d;--sky:#6ba3be;}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);overflow-y:auto;-webkit-overflow-scrolling:touch;}
+.header{text-align:center;padding:16px 0 6px;width:100%;max-width:480px;}
+.header h1{font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:300;letter-spacing:3px;color:var(--sand);text-transform:uppercase;}
+.header .sub{font-size:9px;color:var(--text-dim);letter-spacing:2px;text-transform:uppercase;}
+.stats{display:flex;gap:14px;justify-content:center;margin:8px 0;}
+.stat{text-align:center;}
+.stat-val{font-size:18px;font-weight:300;color:var(--sand);font-variant-numeric:tabular-nums;}
+.stat-lbl{font-size:8px;color:var(--text-dim);letter-spacing:1px;text-transform:uppercase;}
+.streak-bar{font-size:10px;color:var(--text-dim);text-align:center;margin-bottom:8px;}
+.streak-bar span{color:var(--sand);}
+.card{background:var(--bg2);border:1px solid rgba(196,168,130,0.06);border-radius:14px;padding:18px;margin-bottom:12px;width:100%;max-width:480px;}
+.card .cat{font-size:9px;color:var(--sky);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px;}
+.card .argument{font-size:13px;line-height:1.7;color:var(--text);opacity:0.9;padding:10px 14px;border-left:2px solid rgba(196,168,130,0.15);margin-bottom:14px;background:rgba(0,0,0,0.2);border-radius:0 8px 8px 0;}
+.card .question{font-family:'Cormorant Garamond',serif;font-size:15px;font-style:italic;color:var(--sand);margin-bottom:12px;text-align:center;}
+.answers{display:flex;flex-direction:column;gap:6px;}
+.ans{background:var(--bg3);border:1px solid rgba(196,168,130,0.08);padding:10px 12px;border-radius:10px;font-size:11px;cursor:pointer;transition:all 0.2s;line-height:1.4;text-align:left;}
+.ans:active{transform:scale(0.98);}
+.ans.correct{background:rgba(76,175,80,0.12);border-color:var(--green);color:var(--green);}
+.ans.wrong{background:rgba(196,125,125,0.12);border-color:var(--red);color:var(--red);}
+.explanation{display:none;margin-top:12px;padding:10px;background:rgba(196,168,130,0.04);border-radius:8px;}
+.explanation.show{display:block;}
+.explanation .exp-title{font-size:9px;color:var(--sand);letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;}
+.explanation .exp-text{font-size:11px;color:var(--text);opacity:0.8;line-height:1.6;}
+.nav-btn{background:none;border:1px solid rgba(196,168,130,0.25);color:var(--sand);padding:8px 24px;border-radius:14px;font-family:'Cormorant Garamond',serif;font-size:14px;cursor:pointer;letter-spacing:1px;margin:8px auto;display:block;}
+.nav-btn:active{transform:scale(0.95);}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>Fallacy Fighter</h1>
+  <div class="sub">Spot the logical fallacy</div>
+</div>
+<div class="stats">
+  <div class="stat"><div class="stat-val" id="scoreCorrect">0</div><div class="stat-lbl">Correct</div></div>
+  <div class="stat"><div class="stat-val" id="scoreTotal">0</div><div class="stat-lbl">Total</div></div>
+  <div class="stat"><div class="stat-val" id="scorePct">—</div><div class="stat-lbl">Accuracy</div></div>
+</div>
+<div class="streak-bar" id="streak"></div>
+<div id="cardContainer"></div>
+<button class="nav-btn" id="btnNext">Next</button>
+
+<script>
+const QUESTIONS = [
+  {cat:'Politics',argument:'"We can\'t allow any immigration reform because if we start changing the rules, next thing you know we\'ll have completely open borders and no country at all."',
+   answer:'Slippery Slope',options:['Slippery Slope','Straw Man','Ad Hominem','False Dilemma'],
+   explain:'The slippery slope fallacy assumes that one action will inevitably lead to an extreme outcome, without evidence for the chain of events.'},
+  {cat:'Advertising',argument:'"9 out of 10 dentists recommend this toothpaste." But we don\'t know: How were the dentists selected? What exactly did they recommend? What were the alternatives?',
+   answer:'Appeal to Authority',options:['Appeal to Authority','Bandwagon','Cherry Picking','Hasty Generalization'],
+   explain:'Appeal to authority cites experts without providing the actual evidence. The authority\'s opinion is presented as proof, while critical details are omitted.'},
+  {cat:'Social Media',argument:'"You can\'t trust anything she says about climate change — she flew on a private jet last month."',
+   answer:'Ad Hominem',options:['Red Herring','Ad Hominem','Tu Quoque','Genetic Fallacy'],
+   explain:'Ad hominem attacks the person making the argument rather than the argument itself. Her travel habits don\'t affect the validity of climate science.'},
+  {cat:'News',argument:'"Either you support this surveillance bill, or you don\'t care about national security."',
+   answer:'False Dilemma',options:['False Dilemma','Straw Man','Appeal to Fear','Loaded Question'],
+   explain:'A false dilemma presents only two options when more exist. You can care about security AND oppose this specific bill, or support different security measures.'},
+  {cat:'Everyday Life',argument:'"My grandfather smoked his whole life and lived to 95. Therefore, smoking isn\'t harmful."',
+   answer:'Anecdotal Evidence',options:['Anecdotal Evidence','Hasty Generalization','Appeal to Tradition','Survivorship Bias'],
+   explain:'Anecdotal evidence uses a single personal example to counter extensive statistical data. One person\'s experience doesn\'t invalidate thousands of studies.'},
+  {cat:'Politics',argument:'"My opponent\'s healthcare plan would give the government total control over every medical decision you make."',
+   answer:'Straw Man',options:['Slippery Slope','Straw Man','Appeal to Fear','Hyperbole'],
+   explain:'A straw man misrepresents someone\'s position to make it easier to attack. The actual proposal likely involves partial changes, not "total control."'},
+  {cat:'Science',argument:'"Scientists once said the Earth was flat, so why should we trust them about climate change?"',
+   answer:'Genetic Fallacy',options:['False Equivalence','Genetic Fallacy','Appeal to Nature','Red Herring'],
+   explain:'The genetic fallacy judges a claim based on its origin rather than its current evidence. Modern climate science uses methods far more rigorous than ancient cosmology.'},
+  {cat:'Business',argument:'"We\'ve always done it this way, and it\'s worked fine. There\'s no reason to change."',
+   answer:'Appeal to Tradition',options:['Appeal to Tradition','Status Quo Bias','Sunk Cost','Bandwagon'],
+   explain:'Appeal to tradition assumes that because something is old or established, it\'s correct or optimal. Past success doesn\'t guarantee future relevance.'},
+  {cat:'Everyday Life',argument:'"Millions of people believe in astrology, so there must be something to it."',
+   answer:'Bandwagon Fallacy',options:['Appeal to Authority','Bandwagon Fallacy','Appeal to Nature','Confirmation Bias'],
+   explain:'The bandwagon fallacy argues that something is true because many people believe it. Popularity doesn\'t equal validity — millions once believed the Earth was the center of the universe.'},
+  {cat:'Science',argument:'"I can\'t explain how consciousness works, therefore it must be supernatural."',
+   answer:'Argument from Ignorance',options:['God of the Gaps','Argument from Ignorance','False Cause','Non Sequitur'],
+   explain:'Argument from ignorance claims that because something hasn\'t been explained, a preferred explanation must be true. "I don\'t know" is a valid answer — it doesn\'t default to any particular claim.'},
+  {cat:'Social Media',argument:'"You\'re criticizing fast fashion? But I noticed you bought a Starbucks coffee yesterday. So much for caring about corporate ethics."',
+   answer:'Tu Quoque',options:['Ad Hominem','Tu Quoque','Red Herring','Whataboutism'],
+   explain:'Tu quoque ("you too") deflects criticism by pointing to the critic\'s own behavior. Even if the critic is hypocritical, that doesn\'t invalidate their argument about fast fashion.'},
+  {cat:'News',argument:'"After the new mayor took office, crime went down. The mayor\'s policies clearly reduced crime."',
+   answer:'False Cause',options:['False Cause','Hasty Generalization','Confirmation Bias','Appeal to Authority'],
+   explain:'False cause (post hoc ergo propter hoc) assumes that because B followed A, A caused B. Crime trends depend on many factors — the timing alone doesn\'t prove causation.'},
+];
+
+let correct=0, total=0, streak=0, bestStreak=0;
+let currentIdx=0;
+let answered=false;
+let order=[];
+
+function shuffle(){order=[...Array(QUESTIONS.length).keys()].sort(()=>Math.random()-0.5);currentIdx=0;}
+shuffle();
+
+function render(){
+  answered=false;
+  const q=QUESTIONS[order[currentIdx%order.length]];
+  const shuffledOpts=[...q.options].sort(()=>Math.random()-0.5);
+
+  document.getElementById('cardContainer').innerHTML=`
+    <div class="card">
+      <div class="cat">${q.cat}</div>
+      <div class="argument">${q.argument}</div>
+      <div class="question">What fallacy is this?</div>
+      <div class="answers" id="answers">
+        ${shuffledOpts.map(o=>`<button class="ans" data-ans="${o}">${o}</button>`).join('')}
+      </div>
+      <div class="explanation" id="explanation">
+        <div class="exp-title">${q.answer}</div>
+        <div class="exp-text">${q.explain}</div>
+      </div>
+    </div>`;
+
+  document.querySelectorAll('.ans').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      if(answered) return;
+      answered=true;
+      total++;
+      const isCorrect=btn.dataset.ans===q.answer;
+      if(isCorrect){correct++;streak++;if(streak>bestStreak)bestStreak=streak;btn.classList.add('correct');}
+      else{streak=0;btn.classList.add('wrong');document.querySelectorAll('.ans').forEach(b=>{if(b.dataset.ans===q.answer)b.classList.add('correct');});}
+      document.getElementById('explanation').classList.add('show');
+      updateStats();
+    });
+  });
+}
+
+function updateStats(){
+  document.getElementById('scoreCorrect').textContent=correct;
+  document.getElementById('scoreTotal').textContent=total;
+  document.getElementById('scorePct').textContent=total>0?Math.round(correct/total*100)+'%':'—';
+  document.getElementById('streak').innerHTML=streak>0?`Streak: <span>${streak}</span>`+(bestStreak>streak?` · Best: <span>${bestStreak}</span>`:''):'';
+}
+
+document.getElementById('btnNext').addEventListener('click',()=>{currentIdx++;if(currentIdx>=order.length)shuffle();render();});
+
+render();
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
